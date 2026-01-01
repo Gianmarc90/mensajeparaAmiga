@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Para Mia - Eterna 2026</title>
+    <style>
+        /* --- ESTILOS GENERALES --- */
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            background-color: #000; /* Fondo base negro */
+            overflow: hidden;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            touch-action: none; /* Evita zoom/scroll en móviles */
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0; left: 0;
+            z-index: 1;
+        }
+
+        /* --- CAPA DE TEXTOS (UI) --- */
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 2;
+            pointer-events: none; /* Dejar pasar clicks al canvas */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        /* Textos del Año Nuevo (Ocultos al inicio) */
+        .new-year-content {
+            text-align: center;
+            opacity: 0;
+            transition: opacity 3s ease-in-out;
+        }
+
+        .ny-title {
+            color: #FFD700;
+            font-family: 'Times New Roman', serif;
+            font-size: 3rem;
+            font-weight: 300;
+            letter-spacing: 8px;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+            margin: 0;
+        }
+
+        .ny-year {
+            font-family: 'Times New Roman', serif;
+            font-size: 6rem;
+            font-weight: 900;
+            background: linear-gradient(to bottom, #FFD700, #F7E7CE, #DAA520);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-top: -10px;
+        }
+
+        @media (max-width: 600px) {
+            .ny-title { font-size: 1.8rem; letter-spacing: 4px; }
+            .ny-year { font-size: 4rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas"></canvas>
+    
+    <div id="ui-layer">
+        <div id="new-year-msg" class="new-year-content">
+            <h1 class="ny-title">FELIZ AÑO NUEVO</h1>
+            <div class="ny-year">2026</div>
+        </div>
+    </div>
+
+    <script>
+        /** * CONFIGURACIÓN MAESTRA 
+         * Controla los tiempos de tu presentación aquí
+         */
+        const TIMELINE = {
+            heartDuration: 10000, // 10 segundos para el corazón
+            transitionTime: 2000, // 2 segundos de fundido
+        };
+
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height, dpr;
+        let currentScene = 'heart'; // 'heart' | 'transition' | 'fireworks'
+        
+        // Variables globales para animaciones
+        let particles = [];
+        let fireworks = [];
+        let mouse = { x: -1000, y: -1000 };
+        
+        // Variables específicas Escena 1 (Corazón)
+        let heartTextOpacity = 0;
+        let isAssembling = false;
+
+        // --- SISTEMA DE REDIMENSIONADO ---
+        function resize() {
+            dpr = window.devicePixelRatio || 1;
+            canvas.width = window.innerWidth * dpr;
+            canvas.height = window.innerHeight * dpr;
+            ctx.scale(dpr, dpr);
+            width = window.innerWidth;
+            height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // ==========================================
+        // ESCENA 1: QUANTUM HEART
+        // ==========================================
+        const HEART_CONFIG = {
+            count: 3500, // Un poco menos para móviles
+            text: "TE QUIERO MY FRIEND",
+            color: { r: 255, g: 0, b: 64 }
+        };
+
+        class HeartParticle {
+            constructor() {
+                this.init(true);
+            }
+            init(firstTime = false) {
+                this.x = firstTime ? Math.random() * width : Math.random() * width;
+                this.y = firstTime ? -Math.random() * height : -50;
+                this.z = (Math.random() - 0.5) * 150;
+                this.vx = 0;
+                this.vy = Math.random() * 2 + 1;
+                this.vz = 0;
+                this.theta = Math.random() * Math.PI * 2;
+                this.fill = Math.pow(Math.random(), 0.7);
+                this.zBase = (Math.random() - 0.5) * 40;
+            }
+            update(pulse, centerX, centerY) {
+                // Física del corazón
+                let t = this.theta;
+                let hx = 16 * Math.pow(Math.sin(t), 3);
+                let hy = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+                
+                hx *= this.fill; hy *= this.fill;
+                
+                const scale = (Math.min(width, height) / 75) * pulse;
+                let tx = centerX + hx * scale;
+                let ty = centerY + hy * scale;
+                let tz = this.zBase * pulse;
+
+                if (isAssembling) {
+                    const ease = 0.05;
+                    this.vx += (tx - this.x) * ease;
+                    this.vy += (ty - this.y) * ease;
+                    this.vz += (tz - this.z) * ease;
+                    this.vx *= 0.90; this.vy *= 0.90; this.vz *= 0.90;
+                    this.x += this.vx; this.y += this.vy; this.z += this.vz;
+                } else {
+                    this.y += this.vy;
+                    if (this.y > height) this.y = -50;
+                }
+
+                // Interacción Mouse
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                if (dx*dx + dy*dy < 5000) {
+                    this.vx -= dx * 0.03;
+                    this.vy -= dy * 0.03;
+                }
+            }
+            draw() {
+                let perspective = 300 / (300 + this.z + 100);
+                if (perspective < 0) return;
+                let cx = width / 2;
+                let cy = height / 2.5; // Posición del corazón
+                let px = (this.x - cx) * perspective + cx;
+                let py = (this.y - cy) * perspective + cy;
+                
+                ctx.fillStyle = `rgba(${HEART_CONFIG.color.r}, ${HEART_CONFIG.color.g}, ${HEART_CONFIG.color.b}, ${isAssembling ? perspective : 0.4})`;
+                ctx.fillRect(px, py, 1.5 * perspective, 1.5 * perspective);
+            }
+        }
+
+        // ==========================================
+        // ESCENA 2: FUEGOS ARTIFICIALES
+        // ==========================================
+        const GOLD_COLORS = ['#FFD700', '#F7E7CE', '#DAA520', '#FFFFFF', '#FF4500'];
+        
+        class Firework {
+            constructor(x, targetY) {
+                this.x = x;
+                this.y = height;
+                this.targetY = targetY;
+                this.speed = { x: (Math.random()-0.5)*2, y: -Math.random()*4 - 8 };
+                this.color = GOLD_COLORS[Math.floor(Math.random() * GOLD_COLORS.length)];
+                this.alive = true;
+            }
+            update() {
+                this.y += this.speed.y;
+                this.x += this.speed.x;
+                this.speed.y += 0.15; // Gravedad
+                if (this.speed.y >= 0) {
+                    this.explode();
+                    this.alive = false;
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 3, 0, Math.PI*2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+            explode() {
+                for(let i=0; i<80; i++) {
+                    particles.push(new Spark(this.x, this.y, this.color));
+                }
+            }
+        }
+
+        class Spark {
+            constructor(x, y, color) {
+                this.x = x; this.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 5;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.alpha = 1;
+                this.friction = 0.95;
+                this.gravity = 0.1;
+                this.color = color;
+            }
+            update() {
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= 0.015;
+            }
+            draw() {
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 1.5, 0, Math.PI*2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // ==========================================
+        // CONTROLADOR DE ESCENAS (EL CEREBRO)
+        // ==========================================
+        
+        function initHeart() {
+            particles = [];
+            for (let i = 0; i < HEART_CONFIG.count; i++) {
+                particles.push(new HeartParticle());
+            }
+            setTimeout(() => isAssembling = true, 1500);
+        }
+
+        function drawHeartText() {
+            if (!isAssembling) return;
+            if (heartTextOpacity < 1) heartTextOpacity += 0.01;
+            ctx.save();
+            ctx.globalAlpha = heartTextOpacity;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#ff2060';
+            ctx.shadowColor = '#ff2060';
+            ctx.shadowBlur = 15;
+            let fontSize = Math.max(20, width * 0.05);
+            ctx.font = `300 ${fontSize}px "Segoe UI", sans-serif`;
+            ctx.fillText(HEART_CONFIG.text, width / 2, height * 0.85);
+            ctx.restore();
+        }
+
+        function animate() {
+            // Fondo con rastro para efecto suave
+            ctx.fillStyle = currentScene === 'heart' ? 'rgba(8, 0, 5, 0.2)' : 'rgba(0, 0, 0, 0.15)';
+            ctx.fillRect(0, 0, width, height);
+
+            if (currentScene === 'heart') {
+                // LOGICA CORAZON
+                let time = Date.now() * 0.001;
+                let pulse = 1 + Math.pow(Math.sin(time * 3), 10) * 0.15;
+                
+                particles.forEach(p => {
+                    p.update(pulse, width/2, height/2.5);
+                    p.draw();
+                });
+                drawHeartText();
+
+            } else if (currentScene === 'fireworks') {
+                // LOGICA FUEGOS
+                // Lanzar cohetes aleatorios
+                if (Math.random() < 0.05) {
+                    fireworks.push(new Firework(Math.random() * width, height * 0.2 + Math.random() * height * 0.3));
+                }
+
+                // Actualizar fuegos
+                fireworks.forEach((fw, i) => {
+                    fw.update();
+                    fw.draw();
+                    if (!fw.alive) fireworks.splice(i, 1);
+                });
+
+                // Actualizar chispas (reutilizamos array particles para chispas)
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    particles[i].update();
+                    particles[i].draw();
+                    if (particles[i].alpha <= 0) particles.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // --- GESTIÓN DE TRANSICIÓN ---
+        function startPresentation() {
+            initHeart();
+            animate();
+
+            // Programar el cambio de escena
+            setTimeout(() => {
+                // 1. Efecto de "Zoom out" o desvanecimiento rápido
+                isAssembling = false; // El corazón se rompe
+                
+                setTimeout(() => {
+                    // 2. Cambio real de lógica
+                    currentScene = 'fireworks';
+                    particles = []; // Limpiar partículas del corazón
+                    
+                    // 3. Mostrar Texto Año Nuevo
+                    document.getElementById('new-year-msg').style.opacity = 1;
+                    
+                    // Primer fuego artificial inaugural
+                    fireworks.push(new Firework(width/2, height*0.3));
+                }, 1500); // Tiempo que tarda en romperse el corazón
+
+            }, TIMELINE.heartDuration);
+        }
+
+        // --- EVENTOS INPUT ---
+        window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+        window.addEventListener('touchmove', e => { 
+            mouse.x = e.touches[0].clientX; mouse.y = e.touches[0].clientY; 
+        }, {passive: true});
+        
+        window.addEventListener('click', e => {
+            if(currentScene === 'fireworks') {
+                fireworks.push(new Firework(e.clientX, e.clientY));
+            }
+        });
+
+        // INICIAR TODO
+        startPresentation();
+
+    </script>
+</body>
+</html>

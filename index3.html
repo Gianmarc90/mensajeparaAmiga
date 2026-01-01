@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Singularidad 2026</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <style>
+        body { margin: 0; overflow: hidden; background: #0b0c10; font-family: 'Space Mono', monospace; color: #66fcf1; }
+        canvas { display: block; position: absolute; top: 0; left: 0; z-index: 1; }
+        .center-gravity { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10; text-align: center; pointer-events: none; mix-blend-mode: hard-light; }
+        .orbit-circle { width: 300px; height: 300px; border: 1px dashed rgba(102, 252, 241, 0.3); border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); animation: spin 60s linear infinite; box-shadow: 0 0 50px rgba(102, 252, 241, 0.1); }
+        .orbit-circle::before { content: ''; position: absolute; top: -5px; left: 50%; width: 10px; height: 10px; background: #66fcf1; border-radius: 50%; box-shadow: 0 0 15px #66fcf1; }
+        h1 { font-size: 0.9rem; letter-spacing: 4px; color: rgba(255, 255, 255, 0.6); margin-bottom: 20px; text-transform: uppercase; }
+        .countdown { font-size: 3.5rem; font-weight: 700; color: #fff; text-shadow: 0 0 20px rgba(102, 252, 241, 0.5); line-height: 1; }
+        .sub-data { margin-top: 15px; font-size: 0.7rem; color: #45a29e; display: flex; justify-content: center; gap: 20px; }
+        .data-point span { display: block; font-weight: bold; font-size: 1.2rem; color: #fff; }
+        @keyframes spin { 0% { transform: translate(-50%, -50%) rotate(0deg); } 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+        .blink { animation: blinker 2s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0.5; } }
+        @media (max-width: 600px) { .orbit-circle { width: 220px; height: 220px; } .countdown { font-size: 2.5rem; } }
+    </style>
+</head>
+<body>
+    <canvas id="cosmos"></canvas>
+    <div class="center-gravity">
+        <div class="orbit-circle"></div>
+        <h1 class="blink">Faltan pocas horas</h1>
+        <div class="countdown" id="main-timer">00:00:00</div>
+        <div class="sub-data">
+            <div class="data-point"><span id="days-left">00</span>DÍAS</div>
+            <div class="data-point"><span id="ms-left">00</span>MS</div>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('cosmos');
+        const ctx = canvas.getContext('2d');
+        let width, height, particles = [];
+        const particleCount = 400;
+        let mouse = { x: null, y: null };
+        window.addEventListener('mousemove', (e) => { mouse.x = e.x; mouse.y = e.y; });
+        window.addEventListener('mouseleave', () => { mouse.x = null; mouse.y = null; });
+        function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize); resize();
+
+        class Particle {
+            constructor() { this.reset(); }
+            reset() {
+                this.x = Math.random() * width; this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 0.5; this.vy = (Math.random() - 0.5) * 0.5;
+                this.size = Math.random() * 2 + 0.5; this.baseColor = Math.random() > 0.9 ? '#fff' : '#45a29e';
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                if (mouse.x != null) {
+                    let dx = mouse.x - this.x; let dy = mouse.y - this.y;
+                    let distance = Math.sqrt(dx*dx + dy*dy);
+                    if (distance < 150) {
+                        const force = (150 - distance) / 150;
+                        this.x -= (dx / distance) * force * 2; this.y -= (dy / distance) * force * 2;
+                    }
+                }
+                const centerX = width / 2; const centerY = height / 2;
+                const distToCenter = Math.sqrt((centerX - this.x)**2 + (centerY - this.y)**2);
+                if(distToCenter > 150) { this.x += (centerX - this.x) * 0.002; this.y += (centerY - this.y) * 0.002; }
+                if (this.x < 0 || this.x > width) this.vx = -this.vx;
+                if (this.y < 0 || this.y > height) this.vy = -this.vy;
+            }
+            draw() {
+                ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.baseColor;
+                if (mouse.x != null) { let d = Math.sqrt((mouse.x - this.x)**2 + (mouse.y - this.y)**2); if(d < 100) ctx.fillStyle = '#fff'; }
+                ctx.fill();
+            }
+        }
+        for(let i=0; i<particleCount; i++) particles.push(new Particle());
+        function animate() {
+            ctx.fillStyle = 'rgba(11, 12, 16, 0.2)'; ctx.fillRect(0, 0, width, height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            if(mouse.x) {
+                ctx.strokeStyle = 'rgba(102, 252, 241, 0.15)'; ctx.lineWidth = 0.5;
+                particles.forEach(p => {
+                    let d = Math.sqrt((mouse.x - p.x)**2 + (mouse.y - p.y)**2);
+                    if(d < 150) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke(); }
+                });
+            }
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        // LOGICA DE TIEMPO
+        const targetDate = new Date(2026, 0, 1, 0, 0, 0).getTime(); // AÑO NUEVO 2026
+        const mainTimer = document.getElementById('main-timer');
+        const daysLeft = document.getElementById('days-left');
+        const msLeft = document.getElementById('ms-left');
+
+        const interval = setInterval(() => {
+            const now = new Date().getTime();
+            const distance = targetDate - now;
+            if (distance > 0) {
+                const d = Math.floor(distance / (1000 * 60 * 60 * 24));
+                const h = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const m = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const s = Math.floor((distance % (1000 * 60)) / 1000);
+                const ms = Math.floor((distance % 1000) / 10);
+                mainTimer.innerText = (h < 10 ? "0"+h : h) + ":" + (m < 10 ? "0"+m : m) + ":" + (s < 10 ? "0"+s : s);
+                daysLeft.innerText = d; msLeft.innerText = ms < 10 ? "0"+ms : ms;
+            } else {
+                clearInterval(interval);
+                goNext();
+            }
+        }, 30);
+        
+        function goNext() {
+            mainTimer.innerText = "00:00:00";
+            document.querySelector('.orbit-circle').style.animationDuration = "0.5s";
+            document.querySelector('.orbit-circle').style.borderColor = "#fff";
+            document.querySelector('.orbit-circle').style.boxShadow = "0 0 100px white";
+            // AQUÍ ESTABA EL ERROR: Cambiado de "carta.html" a "carta1.html"
+            setTimeout(() => { window.location.href = "carta1.html"; }, 1500); 
+        }
+    </script>
+</body>
+</html>
